@@ -74,6 +74,7 @@ static void rockchip_gpio_update_outputs(RockchipGPIOState *s)
 
     for (unsigned int n = 0; n < ROCKCHIP_GPIO_PINS; n++) {
         qemu_set_irq(s->output[n], !!(ext & BIT(n)));
+        qemu_set_irq(s->output_oe[n], !!(ddr & BIT(n)));
     }
 }
 
@@ -161,6 +162,9 @@ static void rockchip_gpio_set_input(void *opaque, int n, int level)
     uint32_t old_ext;
 
     if (n < 0 || n >= ROCKCHIP_GPIO_PINS || level < 0) {
+        return;
+    }
+    if (!!(s->input_level & BIT(n)) == !!level) {
         return;
     }
 
@@ -266,6 +270,8 @@ static void rockchip_gpio_init(Object *obj)
     sysbus_init_irq(sbd, &s->irq);
     qdev_init_gpio_in(dev, rockchip_gpio_set_input, ROCKCHIP_GPIO_PINS);
     qdev_init_gpio_out_named(dev, s->output, "gpio-out", ROCKCHIP_GPIO_PINS);
+    qdev_init_gpio_out_named(dev, s->output_oe, "gpio-oe",
+                             ROCKCHIP_GPIO_PINS);
 }
 
 static const VMStateDescription vmstate_rockchip_gpio = {
