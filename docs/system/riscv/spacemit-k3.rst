@@ -25,10 +25,30 @@ The ``k3-pico-itx`` machine supports:
 * an ACLINT software interrupt and machine timer block with a 24 MHz timebase;
 * machine- and supervisor-level APLIC and IMSIC interrupt controllers;
 * the 8250-compatible UART0 at ``0xd4017000``, using interrupt source 42;
+* eight SpacemiT K3 I2C controllers (``i2c0`` through ``i2c6`` and ``i2c8``),
+  each mapped over its ``0x38``-byte register file:
+  ``i2c0`` at ``0xd4010800`` (interrupt source 36),
+  ``i2c1`` at ``0xd4011000`` (interrupt source 37),
+  ``i2c2`` at ``0xd4012000`` (interrupt source 38),
+  secure-domain ``i2c3`` at ``0xf0614000`` (interrupt source 39),
+  ``i2c4`` at ``0xd4012800`` (interrupt source 40),
+  ``i2c5`` at ``0xd4013800`` (interrupt source 41),
+  ``i2c6`` at ``0xd4018800`` (interrupt source 70), and
+  ``i2c8`` at ``0xd401d800`` (interrupt source 19);
 * the SDHCI0 controller at ``0xd4280000``, using interrupt source 99;
 * the SD clock/reset and boot-mode registers used by U-Boot; and
 * the standard RISC-V register interface of the T100 IOMMU at ``0xc0f00000``,
   using interrupt source 234.
+
+Each I2C controller exposes an ``I2CBus`` named ``i2c<N>-bus`` (``i2c0-bus``
+through ``i2c6-bus`` and ``i2c8-bus``).  No on-board I2C slave devices are
+created by default; attach I2C devices on the command line with
+``-device <dev>,bus=i2c<N>-bus,address=<addr>``, for example:
+
+.. code-block:: bash
+
+   $ qemu-system-riscv64 -machine k3-pico-itx ... \
+       -device ds1338,bus=i2c2-bus,address=0x68
 
 Boot options
 ------------
@@ -101,6 +121,15 @@ The A100 and IME harts, eMMC, UFS, SPI flash, PCIe, networking, multimedia
 accelerators, system power management, and most board peripherals are not
 implemented.  SDHCI0 implements the register and DMA behavior required by the
 documented U-Boot-to-Linux path, not every vendor PHY tuning mode.
+
+The I2C controllers model master-mode transfers only, through the single-byte
+``IDBR`` path and through the TX/RX FIFOs in PIO mode.  Slave mode, high-speed
+mode timing, and DMA transfers are not implemented.  QEMU maps the I2C
+register files at ``0x38`` bytes per controller and does not add or modify I2C
+nodes in the supplied external ``-dtb``; that DTB controls which I2C buses,
+clocks, and slave nodes Linux enables.  A repeated START to the same address
+keeps the transaction open.  A repeated START to a different address ends the
+previous target's transaction before selecting the new target.
 
 The IOMMU exposes the standard 4 KiB register window and its single wired
 interrupt.  The machine does not modify the external device tree; the SDK DTS

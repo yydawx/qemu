@@ -53,6 +53,26 @@ const MemMapEntry spacemit_k3_memmap[] = {
     [K3_DEV_DRAM]         = { 0x102000000,           0 },
 };
 
+/*
+ * The main domain has no i2c7, so the last slot is i2c8.  Base addresses and
+ * interrupt numbers match the K3 user manual address map and interrupt
+ * assignments.
+ */
+static const struct {
+    unsigned int num;
+    hwaddr base;
+    uint32_t irq;
+} k3_pico_itx_i2c[K3_PICO_ITX_NUM_I2CS] = {
+    { 0, 0xd4010800, 36 },
+    { 1, 0xd4011000, 37 },
+    { 2, 0xd4012000, 38 },
+    { 3, 0xf0614000, 39 },   /* secure domain */
+    { 4, 0xd4012800, 40 },
+    { 5, 0xd4013800, 41 },
+    { 6, 0xd4018800, 70 },
+    { 8, 0xd401d800, 19 },
+};
+
 static RISCVCPU *k3_pico_itx_hart(SpacemitK3SoCState *s, unsigned int hartid)
 {
     unsigned int cluster = hartid / K3_PICO_ITX_HARTS_PER_CLUSTER;
@@ -204,6 +224,7 @@ static void spacemit_k3_soc_realize(DeviceState *dev, Error **errp)
     MachineState *ms = MACHINE(qdev_get_machine());
     MemoryRegion *system_memory = get_system_memory();
     unsigned int cluster;
+    unsigned int i;
 
     memory_region_init_ram(&s->sram, OBJECT(dev), "spacemit.k3.sram",
                            spacemit_k3_memmap[K3_DEV_SRAM].size, errp);
@@ -291,6 +312,18 @@ static void spacemit_k3_soc_realize(DeviceState *dev, Error **errp)
                        qdev_get_gpio_in(s->m_aplic,
                                        K3_PICO_ITX_SDHCI0_IRQ));
 
+    for (i = 0; i < K3_PICO_ITX_NUM_I2CS; i++) {
+        SysBusDevice *sbd = SYS_BUS_DEVICE(&s->i2c[i]);
+
+        if (!sysbus_realize(sbd, errp)) {
+            return;
+        }
+        sysbus_mmio_map(sbd, 0, k3_pico_itx_i2c[i].base);
+        sysbus_connect_irq(sbd, 0,
+                           qdev_get_gpio_in(s->m_aplic,
+                                            k3_pico_itx_i2c[i].irq));
+    }
+
     memory_region_init(&s->uart0_mem, OBJECT(dev), "spacemit.k3.uart0",
                        spacemit_k3_memmap[K3_DEV_UART0].size);
     memory_region_add_subregion(system_memory,
@@ -308,6 +341,7 @@ static void spacemit_k3_soc_instance_init(Object *obj)
 {
     SpacemitK3SoCState *s = SPACEMIT_K3_SOC(obj);
     unsigned int cluster;
+    unsigned int i;
 
     object_initialize_child(obj, "cluster0", &s->clusters[0],
                             TYPE_CPU_CLUSTER);
@@ -321,6 +355,16 @@ static void spacemit_k3_soc_instance_init(Object *obj)
     object_initialize_child(obj, "ciu", &s->ciu, TYPE_SPACEMIT_K3_CIU);
     object_initialize_child(obj, "sdhci0", &s->sdhci0,
                             TYPE_SPACEMIT_K3_SDHCI);
+
+    for (i = 0; i < K3_PICO_ITX_NUM_I2CS; i++) {
+        g_autofree char *name = g_strdup_printf("i2c%u",
+                                                k3_pico_itx_i2c[i].num);
+        g_autofree char *bus_name = g_strdup_printf("i2c%u-bus",
+                                                    k3_pico_itx_i2c[i].num);
+
+        object_initialize_child(obj, name, &s->i2c[i], TYPE_SPACEMIT_K3_I2C);
+        qdev_prop_set_string(DEVICE(&s->i2c[i]), "bus-name", bus_name);
+    }
 
     for (cluster = 0; cluster < K3_PICO_ITX_NUM_CLUSTERS; cluster++) {
         qdev_prop_set_uint32(DEVICE(&s->clusters[cluster]), "cluster-id",

@@ -10,6 +10,7 @@
 #include "hw/char/serial-mm.h"
 #include "hw/core/boards.h"
 #include "hw/cpu/cluster.h"
+#include "hw/i2c/spacemit-k3-i2c.h"
 #include "hw/misc/spacemit-k3.h"
 #include "hw/riscv/riscv_hart.h"
 #include "hw/sd/spacemit-k3-sdhci.h"
@@ -17,6 +18,7 @@
 #define K3_PICO_ITX_NUM_CLUSTERS       2
 #define K3_PICO_ITX_HARTS_PER_CLUSTER  4
 #define K3_PICO_ITX_NUM_HARTS          8
+#define K3_PICO_ITX_NUM_I2CS           8
 
 #define K3_PICO_ITX_TIMEBASE_FREQ      24000000
 #define K3_PICO_ITX_APLIC_NUM_SOURCES  512
@@ -60,6 +62,7 @@ struct SpacemitK3SoCState {
     SpacemitK3APMUState apmu;
     SpacemitK3CIUState ciu;
     SpacemitK3SDHCIState sdhci0;
+    SpacemitK3I2CState i2c[K3_PICO_ITX_NUM_I2CS];
     DeviceState *m_imsic[K3_PICO_ITX_NUM_HARTS];
     DeviceState *s_imsic[K3_PICO_ITX_NUM_HARTS];
     DeviceState *m_aplic;

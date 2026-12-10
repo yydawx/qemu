@@ -27,6 +27,10 @@ config RK3X_I2C
     bool
     select I2C
 
+config SPACEMIT_K3_I2C
+    bool
+    select I2C
+
 config DESIGNWARE_I2C
     bool
     select REGISTER
